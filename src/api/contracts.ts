@@ -1,9 +1,12 @@
 /** Typed request and response contracts for the local CM Library API. */
+export type SeatShift = 'full_day'|'first_half'|'second_half';
 export type StudentProfile = {
   id: string;
   name: string;
   mobile: string;
+  email?: string;
   seatNumber: string | number;
+  seatShift: SeatShift;
   libraryName: string;
   libraryAddress?: string;
 };
@@ -21,6 +24,8 @@ export type AdminAttendanceRecord = {
   name: string;
   mobile: string;
   seatNumber: number | null;
+  seatShift: SeatShift;
+  autoCheckoutHours: number;
   checkInAt: string;
   checkOutAt: string | null;
   durationMinutes: number;
@@ -43,7 +48,11 @@ export type StudentFeeSummary = {
   dueDate: null;
   libraryName: string;
   librarianMobile: string;
+  paidOn?: string | null;
+  paymentQrData?: string | null;
+  pendingSubmission?: { id: string; status: 'pending'; submittedAt: string } | null;
 };
+export type FeePaymentSubmission = { id: string; studentId: string; studentName: string; mobile: string; amount: number; feeMonth: string; receiptDataUrl: string; submittedAt: string };
 
 export type Notice = {
   id: string;
@@ -60,6 +69,7 @@ export type UserAlert = {
   createdAt: string;
   readAt: string | null;
   pushStatus: 'pending' | 'sent' | 'failed' | 'no_device';
+  data?: { requestId?: string; studentId?: string; studentName?: string; mobile?: string };
 };
 
 export type AuthSession = {
@@ -74,17 +84,20 @@ export type LibraryAdminAccount = {
   name: string;
   username: string;
   mobile: string;
+  email?: string;
   libraryId: string;
   libraryStatus: 'pending' | 'active' | 'rejected';
 };
 
-export type SuperAdminAccount = { id: string; name: string; username: string };
+export type SuperAdminAccount = { id: string; name: string; username: string; email?: string };
 
 export type RegisterStudent = {
   name: string;
   mobile: string;
   pin: string;
   libraryId: string;
+  privacyAccepted: true;
+  ageConfirmed: true;
 };
 
 export type LibraryApplicationStatus = 'pending' | 'approved' | 'rejected';
@@ -99,6 +112,7 @@ export type NewLibraryApplication = {
   libraryName: string;
   place: string;
   seatCount: number;
+  privacyAccepted: true;
 };
 
 /** Safe fields shown to Super Admin during approval; never includes password. */
@@ -114,7 +128,10 @@ export type LibraryApplication = {
   submittedAt: string;
 };
 
-export type ActiveLibraryOption = { id: string; name: string; place: string };
+/** Admin-side membership credentials returned after approval or member creation. */
+export type StudentMembershipPass = { id?: string; studentId?: string; membershipCode: string; qrPayload?: string; issuedAt?: string; qrDataUrl?: string };
+
+export type ActiveLibraryOption = { id: string; name: string; place: string; seatCount?: number; activeMembers?: number };
 
 export type SubscriptionApproval = {
   plan: string;
@@ -132,14 +149,6 @@ export type StudentRegistrationRequest = {
   requestedAt: string;
 };
 
-export type StudentMembershipPass = {
-  studentId: string;
-  membershipCode: string;
-  qrPayload: string;
-  issuedAt: string;
-  qrDataUrl?: string;
-};
-
 export type PendingLibraryStudent = { id: string; name: string; mobile: string; requestedAt: string };
 export type AdminLibrary = { id: string; name: string; place: string; seatCount: number; status: string; subscription: SubscriptionApproval | null };
 export type SubscriptionRecord = SubscriptionApproval & { id: string; libraryId: string; libraryName: string; place: string; createdAt: string };
@@ -151,7 +160,7 @@ export type SuperAdminLibrary = {
 };
 export type SuperAdminStudent = {
   id: string; name: string; mobile: string; status: 'pending'|'approved'|'rejected';
-  memberStatus: 'pending'|'active'|'inactive'; seatNumber: number|null; monthlyFee: number; feePaid: number;
+  memberStatus: 'pending'|'active'|'inactive'; seatNumber: number|null; seatShift: SeatShift; monthlyFee: number; feePaid: number;
 };
 export type AttendanceQr = { libraryId: string; qrPayload: string; qrDataUrl: string };
 export type PinResetRequest = { id: string; name: string; mobile: string; requestedAt: string };
@@ -162,10 +171,10 @@ export type AdminDashboard = {
   subscription: { plan: string; amount: number; startsOn: string; endsOn: string; paymentStatus: 'paid'|'pending' } | null;
 };
 export type LibraryMember = {
-  id: string; name: string; mobile: string; seatNumber: number | null; monthlyFee: number;
+  id: string; name: string; mobile: string; seatNumber: number | null; seatShift: SeatShift; monthlyFee: number;
   status: string; memberStatus: 'active'|'inactive'|'pending'; feePaid: number;
 };
-export type NewAdminStudent = { name: string; mobile: string; pin: string; seatNumber: number; fee: number };
+export type NewAdminStudent = { name: string; mobile: string; pin: string; seatNumber: number; seatShift: SeatShift; fee: number };
 export type AdminFee = { id: string; studentName: string; mobile: string; seatNumber: number; amount: number; feeMonth: string; paidOn: string; note: string };
 export type WhatsAppReminderResult = { sent: number; failed: number; feeMonth: string };
 export type AdminExpense = { id: string; title: string; category: string; amount: number; spentOn: string; note: string };
@@ -176,17 +185,20 @@ export interface LibraryApi {
   login(identifier: string, pin: string, remember?: boolean): Promise<AuthSession>;
   getActiveLibraries(): Promise<ActiveLibraryOption[]>;
   registerStudent(input: RegisterStudent): Promise<void>;
-  requestPinReset(mobile: string): Promise<void>;
+  requestPasswordReset(email: string): Promise<void>;
+  updatePasswordFromRecovery(accessToken: string, nextPassword: string): Promise<void>;
   getStudentProfile(): Promise<StudentProfile>;
   getAttendance(month: string): Promise<AttendanceDay[]>;
+  getAttendanceHistory(): Promise<AttendanceDay[]>;
   getStudentFeeSummary(month: string): Promise<StudentFeeSummary>;
+  requestDataDeletion(): Promise<void>;
+  completeDataDeletionRequest(id: string): Promise<void>;
   checkOutAttendance(): Promise<AttendanceScanResult>;
   getNotices(): Promise<Notice[]>;
   registerPushToken(token: string, platform: 'android'|'ios'|'web'): Promise<void>;
   getAdminAlerts(): Promise<UserAlert[]>;
   getSuperAdminAlerts(): Promise<UserAlert[]>;
   markAlertRead(id: string): Promise<void>;
-  getStudentMembershipPass(): Promise<StudentMembershipPass>;
   recordQrAttendance(qrValue: string): Promise<AttendanceScanResult>;
   updateProfile(input: Pick<StudentProfile, 'name' | 'mobile'>): Promise<StudentProfile>;
   changePin(currentPin: string, nextPin: string): Promise<void>;
@@ -198,13 +210,14 @@ export interface LibraryApi {
   updateSuperAdminStudentFee(libraryId: string, studentId: string, monthlyFee: number): Promise<void>;
   addSuperAdminSubscription(libraryId: string, input: SubscriptionApproval): Promise<void>;
   changeSuperAdminPassword(currentPassword: string, nextPassword: string): Promise<void>;
+  changeAdminPassword(currentPassword: string, nextPassword: string): Promise<void>;
   /** Approval activates the library/admin login and records the subscription. */
   reviewLibraryApplication(
     id: string,
     review: { decision: 'approve'; subscription: SubscriptionApproval } | { decision: 'reject'; note?: string },
   ): Promise<void>;
   getPendingStudentRegistrations(): Promise<StudentRegistrationRequest[]>;
-  approveStudentRegistration(id: string, seatNumber: number, fee: number): Promise<StudentMembershipPass>;
+  approveStudentRegistration(id: string, seatNumber: number, fee: number, seatShift: SeatShift): Promise<StudentMembershipPass>;
   rejectStudentRegistration(id: string, note?: string): Promise<void>;
   logout(): Promise<void>;
   getAdminLibrary(): Promise<AdminLibrary>;
@@ -212,13 +225,20 @@ export interface LibraryApi {
   getSubscriptionHistory(): Promise<SubscriptionRecord[]>;
   getAdminAttendanceQr(): Promise<AttendanceQr>;
   getAdminAttendance(date: string): Promise<AdminAttendanceRecord[]>;
+  getAdminStudentAttendance(studentId: string, days?: number): Promise<AdminAttendanceRecord[]>;
   getPendingPinResets(): Promise<PinResetRequest[]>;
   resetStudentPin(requestId: string, newPin: string): Promise<void>;
   getAdminDashboard(): Promise<AdminDashboard>;
   getAdminStudents(options?: { status?: 'active'|'inactive'|'all'|'pending'; search?: string; sort?: 'name'|'seat'|'mobile'|'recent' }): Promise<LibraryMember[]>;
   addAdminStudent(input: NewAdminStudent): Promise<StudentMembershipPass>;
+  updateAdminStudentSeat(studentId: string, seatNumber: number, seatShift: SeatShift): Promise<void>;
   getAdminFees(month: string): Promise<AdminFee[]>;
   recordAdminFee(input: { studentId: string; amount: number; feeMonth: string; note?: string }): Promise<void>;
+  getAdminPaymentQr(): Promise<string | null>;
+  setAdminPaymentQr(paymentQrData: string | null): Promise<void>;
+  getPendingFeeSubmissions(): Promise<FeePaymentSubmission[]>;
+  reviewFeeSubmission(id: string, decision: 'approve'|'reject'): Promise<{ status: string; whatsappSent?: boolean }>;
+  submitFeePayment(input: { amount: number; feeMonth: string; receiptDataUrl: string }): Promise<void>;
   markAdminFeeUnpaid(studentId: string, feeMonth: string): Promise<void>;
   getAdminExpenses(month: string): Promise<AdminExpense[]>;
   addAdminExpense(input: { title: string; category: string; amount: number; note?: string }): Promise<void>;

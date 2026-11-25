@@ -18,7 +18,20 @@ export type RequestOptions = {
 /** Route-agnostic JSON transport. Endpoint paths and request/response shapes
  * belong in the API adapter once the backend's real contract is known. */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const configuredBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL
+  const isLocalWebPreview = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.port === '8084';
+  const browserApiBaseUrl = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? isLocalWebPreview
+      ? `${window.location.protocol}//${window.location.hostname}:4000/v1`
+      : `${window.location.origin}/v1`
+    : undefined;
+  const explicitBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const configuredIsLocal = Boolean(explicitBaseUrl && /^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(explicitBaseUrl));
+  const browserIsPublicHost = Platform.OS === 'web' && typeof window !== 'undefined'
+    && !/^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(window.location.hostname);
+  const configuredBaseUrl = browserApiBaseUrl && (isLocalWebPreview || (configuredIsLocal && browserIsPublicHost))
+    ? browserApiBaseUrl
+    : explicitBaseUrl
+    || browserApiBaseUrl
     || 'http://192.168.1.12:4000/v1';
   const baseUrl = configuredBaseUrl?.trim().replace(/\/$/, '');
   if (!baseUrl) throw new ApiError('CM Library API is not configured.');

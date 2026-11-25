@@ -1,57 +1,40 @@
-import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
+import { MD3LightTheme } from 'react-native-paper';
 
 export const lightPalette = {
-  background: '#FFF9F6',
-  primary: '#5A321F',
-  primaryText: '#FFFFFF',
-  accent: '#B83272',
-  accentBright: '#EC4899',
-  lightPink: '#FCE7F3',
-  softAccent: '#FCE7F3',
-  text: '#35251F',
-  muted: '#6D5A51',
-  border: '#E8DAD3',
+  background: '#F8F4EE',
+  primary: '#443A35',
+  primaryText: '#F8F4EE',
+  accent: '#E4DDCC',
+  accentBright: '#C5B49D',
+  lightPink: '#E4DDCC',
+  softAccent: '#E4DDCC',
+  text: '#252525',
+  muted: '#443A35',
+  border: '#C5B49D',
   surface: '#FFFFFF',
-  surfacePink: '#FFF1F7',
-  success: '#216B52',
-  successBg: '#E8F4EE',
-  warning: '#7B4A08',
-  warningBg: '#FFF3D8',
-  danger: '#A1253B',
-  disabled: '#84766F',
-  tabInactive: '#6E5B52',
+  surfacePink: '#E4DDCC',
+  success: '#443A35',
+  successBg: '#E4DDCC',
+  warning: '#443A35',
+  warningBg: '#E4DDCC',
+  danger: '#252525',
+  disabled: '#C5B49D',
+  tabInactive: '#C5B49D',
+  navigation: '#443A35',
+  navigationActive: '#F8F4EE',
+  navigationInactive: '#C5B49D',
 } as const;
 
-export const darkPalette = {
-  background: '#171210',
-  primary: '#E9AFCB',
-  primaryText: '#29151F',
-  accent: '#F09BC1',
-  accentBright: '#FF70B4',
-  lightPink: '#35212D',
-  softAccent: '#35212D',
-  text: '#FFF8F4',
-  muted: '#D4C3BA',
-  border: '#4A3931',
-  surface: '#211A17',
-  surfacePink: '#2B1E25',
-  success: '#75D4AF',
-  successBg: '#1D342C',
-  warning: '#F2C678',
-  warningBg: '#392E1D',
-  danger: '#FF9AA7',
-  disabled: '#B1A39C',
-  tabInactive: '#C4B4AC',
-} as const;
+
 
 export type Palette = { [K in keyof typeof lightPalette]: string };
 
 /** Backwards-compatible light colors for the existing auth and admin screens. */
 export const palette = lightPalette;
 
-export function buildPaperTheme(isDark: boolean) {
-  const colors = isDark ? darkPalette : lightPalette;
-  const base = isDark ? MD3DarkTheme : MD3LightTheme;
+export function buildPaperTheme() {
+  const colors = lightPalette;
+  const base = MD3LightTheme;
   return {
     ...base,
     colors: {
@@ -59,7 +42,7 @@ export function buildPaperTheme(isDark: boolean) {
       primary: colors.primary,
       onPrimary: colors.primaryText,
       secondary: colors.accent,
-      onSecondary: colors.primaryText,
+      onSecondary: colors.primary,
       background: colors.background,
       surface: colors.surface,
       onSurface: colors.text,
@@ -70,7 +53,7 @@ export function buildPaperTheme(isDark: boolean) {
   };
 }
 
-export const paperTheme = buildPaperTheme(false);
+export const paperTheme = buildPaperTheme();
 
 export const commonStyles = {
   screen: { flex: 1, backgroundColor: lightPalette.background } as const,

@@ -17,7 +17,7 @@ export async function registerAdminPushNotifications(): Promise<PushSetupResult>
       name: 'Library alerts',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
-      lightColor: '#B83272',
+      lightColor: '#443A35',
     });
   }
 

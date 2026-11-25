@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: cm-library
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run web:build
+    startCommand: node server/index.mjs
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: PYTHON
+        value: python3
+      - key: EXPO_PUBLIC_API_BASE_URL
+        value: https://cm-library.onrender.com/v1
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPERADMIN_USERNAME
+        value: superadmin
+      - key: SUPERADMIN_PASSWORD
+        generateValue: true
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE_NAME
+        sync: false
+      - key: WHATSAPP_PAYMENT_TEMPLATE_NAME
+        sync: false
+      - key: WHATSAPP_TEMPLATE_LANGUAGE
+        value: en
+      - key: WHATSAPP_GRAPH_API_VERSION
+        value: v27.0

@@ -2,6 +2,8 @@ export type RootStackParamList = {
   Login: undefined;
   Register: undefined;
   ForgotPin: undefined;
+  ResetPassword: undefined;
+  Legal: undefined;
   LibraryApplication: undefined;
   SuperAdminApprovals: { name: string };
   LibraryAdminDashboard: { name: string };
@@ -23,5 +25,4 @@ export type LibraryAdminTabParamList = {
   SeatMap: undefined;
   Members: { status?: 'active'|'inactive'|'all'|'pending' } | undefined;
   Fees: undefined;
-  Reports: undefined;
 };

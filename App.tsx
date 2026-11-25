@@ -2,22 +2,25 @@ import { NavigationContainer, DefaultTheme as NavigationDefaultTheme } from '@re
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Bell, CircleAlert, Home, ScanLine, UserRound } from 'lucide-react-native';
-import { StatusBar, View } from 'react-native';
+import { Animated, Image, Platform, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PaperProvider } from 'react-native-paper';
 import { Brand } from './src/components/Brand';
-import { LoginScreen, RegisterScreen, ForgotPinScreen, LibraryApplicationScreen, SuperAdminApprovalsScreen } from './src/screens/AuthScreens';
+import { LoginScreen, RegisterScreen, ForgotPinScreen, ResetPasswordScreen, LibraryApplicationScreen, SuperAdminApprovalsScreen } from './src/screens/AuthScreens';
 import { LibraryAdminDashboard, LibraryAssistantScreen } from './src/screens/AdminScreens';
 import { HomeScreen, ProfileScreen, ScanScreen, NoticesScreen, OverdueScreen } from './src/screens/StudentScreens';
 import { RootStackParamList, StudentTabParamList } from './src/navigation/types';
-import { buildPaperTheme, lightPalette } from './src/theme';
+import { buildPaperTheme } from './src/theme';
 import { AppPreferencesProvider, useAppPreferences } from './src/preferences/AppPreferences';
 import { useStudentCopy } from './src/preferences/AppPreferences';
 import { libraryApi } from './src/api/libraryApi';
 import { getUnreadNoticeCount } from './src/utils/noticeReadState';
 import * as Notifications from 'expo-notifications';
+import { LegalScreen } from './src/screens/LegalScreens';
+import { CookieConsentBanner } from './src/components/CookieConsentBanner';
+import { liquidGlassCss } from './src/styles/liquidGlass';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
 
@@ -25,21 +28,21 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<StudentTabParamList>();
 
 function StudentTabs() {
-  const { colors, isDark } = useAppPreferences();
+  const { colors } = useAppPreferences();
   const copy = useStudentCopy();
   const insets = useSafeAreaInsets();
   const [noticeCount, setNoticeCount] = useState(0);
   useEffect(() => { void Promise.all([libraryApi.getStudentProfile(), libraryApi.getNotices()]).then(async ([profile, notices]) => setNoticeCount(await getUnreadNoticeCount(profile.id, notices))).catch(() => {}); }, []);
-  return <PaperProvider theme={buildPaperTheme(isDark)}><StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} /><Tabs.Navigator initialRouteName="Home" screenOptions={({ route }) => ({
+  return <PaperProvider theme={buildPaperTheme()}><StatusBar barStyle="dark-content" /><Tabs.Navigator initialRouteName="Home" screenOptions={({ route }) => ({
     headerTitle: () => <Brand themed />,
     headerTitleAlign: 'left',
     headerStyle: { backgroundColor: colors.background, height: 76 },
     headerTitleContainerStyle: { left: 20 },
     headerShadowVisible: false,
     headerTransparent: false,
-    tabBarActiveTintColor: colors.primary,
-    tabBarInactiveTintColor: colors.muted,
-    tabBarStyle: { height: 64 + Math.max(8, insets.bottom), paddingTop: 6, paddingBottom: Math.max(8, insets.bottom), backgroundColor: colors.surface, borderTopColor: colors.border },
+    tabBarActiveTintColor: colors.navigationActive,
+    tabBarInactiveTintColor: colors.navigationInactive,
+    tabBarStyle: { height: 64 + Math.max(8, insets.bottom), paddingTop: 6, paddingBottom: Math.max(8, insets.bottom), backgroundColor: colors.navigation, borderTopColor: colors.navigation },
     tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
     tabBarIcon: ({ color, size, focused }) => {
       const iconSize = Math.min(size, 22);
@@ -54,7 +57,7 @@ function StudentTabs() {
     },
   })}>
     <Tabs.Screen name="Home" component={HomeScreen} options={{ title: copy.home }} />
-    <Tabs.Screen name="Notices" component={NoticesScreen} options={{ title: copy.notices, tabBarBadge: noticeCount || undefined, tabBarBadgeStyle: { backgroundColor: colors.accent, color: '#FFFFFF' } }} listeners={{ tabPress: () => setNoticeCount(0) }} />
+    <Tabs.Screen name="Notices" component={NoticesScreen} options={{ title: copy.notices, tabBarBadge: noticeCount || undefined, tabBarBadgeStyle: { backgroundColor: colors.accent, color: colors.text } }} listeners={{ tabPress: () => setNoticeCount(0) }} />
     <Tabs.Screen name="Scan" component={ScanScreen} options={{ title: copy.scan }} />
     <Tabs.Screen name="Overdue" component={OverdueScreen} options={{ title: copy.overdue }} />
     <Tabs.Screen name="Profile" component={ProfileScreen} options={{ title: copy.profile }} />
@@ -62,17 +65,29 @@ function StudentTabs() {
 }
 
 function AppNavigator() {
-  const colors = lightPalette;
-  const paperTheme = buildPaperTheme(false);
+  const { colors } = useAppPreferences();
+  const paperTheme = buildPaperTheme();
   const navBase = NavigationDefaultTheme;
   const navTheme = { ...navBase, colors: { ...navBase.colors, background: colors.background, card: colors.surface, primary: colors.primary, text: colors.text, border: colors.border } };
+  const webSignupRoute = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/signup';
+  const webResetRoute = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/reset-password';
+  const [splashVisible, setSplashVisible] = useState(true);
+  const [splashOpacity] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      Animated.timing(splashOpacity, { toValue: 0, duration: 450, useNativeDriver: true }).start(({ finished }) => { if (finished) setSplashVisible(false); });
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [splashOpacity]);
   return <PaperProvider theme={paperTheme}>
     <NavigationContainer theme={navTheme}>
       <StatusBar barStyle="dark-content" />
-      <Stack.Navigator initialRouteName="Login" screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'slide_from_right' }}>
+      <Stack.Navigator initialRouteName={webResetRoute ? 'ResetPassword' : webSignupRoute ? 'Register' : 'Login'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'slide_from_right' }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="ForgotPin" component={ForgotPinScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="Legal" component={LegalScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="LibraryApplication" component={LibraryApplicationScreen} />
         <Stack.Screen name="SuperAdminApprovals" component={SuperAdminApprovalsScreen} />
         <Stack.Screen name="LibraryAdminDashboard" component={LibraryAdminDashboard} />
@@ -80,9 +95,32 @@ function AppNavigator() {
         <Stack.Screen name="StudentTabs" component={StudentTabs} />
       </Stack.Navigator>
     </NavigationContainer>
+    {splashVisible ? <Animated.View pointerEvents="none" style={[styles.splash, { backgroundColor: colors.background, opacity: splashOpacity }]}>
+      <View style={styles.splashCard}>
+        <Image source={require('./assets/cm-library-icon.png')} style={styles.splashLogo} resizeMode="contain" />
+        <Text style={[styles.splashTitle, { color: colors.primary }]}>CM Library</Text>
+        <Text style={[styles.splashSubtitle, { color: colors.muted }]}>Library Management System</Text>
+      </View>
+    </Animated.View> : null}
   </PaperProvider>;
 }
 
+const styles = StyleSheet.create({
+  splash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 9999 },
+  splashCard: { alignItems: 'center', gap: 12, paddingHorizontal: 32 },
+  splashLogo: { width: 112, height: 112, borderRadius: 28 },
+  splashTitle: { fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
+  splashSubtitle: { fontSize: 13, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
+});
+
 export default function App() {
-  return <SafeAreaProvider><AppPreferencesProvider><AppNavigator /></AppPreferencesProvider></SafeAreaProvider>;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('cm-library-liquid-glass')) return;
+    const style = document.createElement('style');
+    style.id = 'cm-library-liquid-glass';
+    style.textContent = liquidGlassCss;
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+  return <SafeAreaProvider><AppPreferencesProvider><View style={{flex:1}}><AppNavigator /><CookieConsentBanner /></View></AppPreferencesProvider></SafeAreaProvider>;
 }
