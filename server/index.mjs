@@ -77,6 +77,9 @@ for (const library of db.prepare('SELECT id FROM libraries WHERE public_code IS 
 const secret = Buffer.from(process.env.JWT_SECRET || '');
 if (secret.length < 32) throw new Error('Set JWT_SECRET to a random value with at least 32 characters in .env');
 const app = express();
+// Render terminates TLS and forwards one trusted proxy hop. This also lets
+// express-rate-limit safely derive client IPs from X-Forwarded-For.
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',').map((x) => x.trim()) || true }));
