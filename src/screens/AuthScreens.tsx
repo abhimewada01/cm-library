@@ -209,7 +209,7 @@ export function RegisterScreen({ navigation }: RegisterProps) {
       return;
     }
     setLoading(true);
-    try { await libraryApi.registerStudent({ name: name.trim(), mobile: mobile.trim(), pin, libraryId, privacyAccepted: true, ageConfirmed: true }); Alert.alert('Request submitted', 'Your student request is pending approval by the library admin.', [{ text: 'OK', onPress: backToLogin }]); }
+    try { await libraryApi.registerStudent({ name: name.trim(), mobile: mobile.trim(), pin, libraryId, privacyAccepted: true, ageConfirmed: true }); Alert.alert('Request sent successfully', 'Your student registration request is waiting for approval by the library admin.', [{ text: 'OK', onPress: backToLogin }]); }
     catch (e) { setError(e instanceof Error ? e.message : 'Registration failed.'); } finally { setLoading(false); }
   };
 
@@ -374,7 +374,7 @@ export function LibraryApplicationScreen({ navigation }: LibraryApplicationProps
       return;
     }
     setLoading(true);
-    try { await libraryApi.submitLibraryApplication({ adminName, adminMobile, adminUsername, adminPassword, libraryName, place, seatCount: Number(seatCount), privacyAccepted: true }); Alert.alert('Application received', 'Your admin login and library are pending Super Admin approval. Use the username and password you created after approval.', [{ text: 'OK', onPress: () => navigation.goBack() }]); }
+    try { await libraryApi.submitLibraryApplication({ adminName, adminMobile, adminUsername, adminPassword, libraryName, place, seatCount: Number(seatCount), privacyAccepted: true }); Alert.alert('Request sent successfully', 'Your library registration request is waiting for Super Admin approval. Use your admin login after approval.', [{ text: 'OK', onPress: () => navigation.goBack() }]); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not submit application.'); } finally { setLoading(false); }
   };
 
