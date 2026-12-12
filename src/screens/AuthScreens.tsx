@@ -375,15 +375,20 @@ export function LibraryApplicationScreen({ navigation }: LibraryApplicationProps
   const plans = [{id:'basic' as const,name:'Basic',amount:1}];
 
   const submit = async () => {
-    if (!adminName.trim() || !adminMobile.trim() || !adminUsername.trim() || adminPassword.length < 8 ||
-      !libraryName.trim() || !place.trim() || !/^\d+$/.test(seatCount) || Number(seatCount) < 1 || !privacyAccepted) {
-      setError('Enter the admin login details, library name, place and a seat count above zero. Use a password with at least 8 characters.');
-      return;
-    }
+    setError('');
+    const mobile = adminMobile.replace(/\D/g, '').replace(/^0+/, '').replace(/^91(?=\d{10}$)/, '');
+    if (adminName.trim().length < 2) { setError('Enter the admin full name.'); return; }
+    if (!/^\d{10}$/.test(mobile)) { setError('Enter a valid 10-digit admin mobile number.'); return; }
+    if (adminUsername.trim().length < 3) { setError('Admin username must be at least 3 characters.'); return; }
+    if (adminPassword.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (libraryName.trim().length < 2) { setError('Enter the library name.'); return; }
+    if (place.trim().length < 2) { setError('Enter the place or full address.'); return; }
+    if (!/^\d+$/.test(seatCount) || Number(seatCount) < 1 || Number(seatCount) > 100000) { setError('Enter total seats as a whole number between 1 and 100000.'); return; }
+    if (!privacyAccepted) { setError('Please tick the privacy policy and terms checkbox before paying.'); return; }
     if (Platform.OS !== 'web') { setError('Library subscriptions are purchased on the website. This app is for library admins to sign in and check their subscription.'); return; }
     setLoading(true);
     try {
-      const details={adminName:adminName.trim(),adminMobile:adminMobile.trim(),adminUsername:adminUsername.trim(),adminPassword,libraryName:libraryName.trim(),place:place.trim(),seatCount:Number(seatCount),privacyAccepted:true as const,planId};
+      const details={adminName:adminName.trim(),adminMobile:mobile,adminUsername:adminUsername.trim(),adminPassword,libraryName:libraryName.trim(),place:place.trim(),seatCount:Number(seatCount),privacyAccepted:true as const,planId};
       const order=await libraryApi.createLibrarySubscriptionOrder(details);
       await loadRazorpayCheckout();
       const payment=await openRazorpayCheckout({key:order.keyId,amount:order.amount,currency:order.currency,name:'CM Library',description:`${order.plan} monthly subscription`,order_id:order.orderId,prefill:{name:details.adminName,contact:details.adminMobile},notes:{libraryId:order.applicationId},theme:{color:'#76523F'}});
