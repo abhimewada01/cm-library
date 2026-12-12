@@ -87,6 +87,8 @@ export type LibraryAdminAccount = {
   email?: string;
   libraryId: string;
   libraryStatus: 'pending' | 'active' | 'rejected';
+  subscriptionStatus: 'active'|'pending'|'expired'|'inactive';
+  expiryDate: string | null;
 };
 
 export type SuperAdminAccount = { id: string; name: string; username: string; email?: string };
@@ -114,6 +116,8 @@ export type NewLibraryApplication = {
   seatCount: number;
   privacyAccepted: true;
 };
+export type CreateLibrarySubscriptionOrder = NewLibraryApplication & { planId: 'basic'|'plus' };
+export type LibrarySubscriptionOrder = { applicationId: string; orderId: string; amount: number; currency: 'INR'; keyId: string; plan: string; termMonths: number };
 
 /** Safe fields shown to Super Admin during approval; never includes password. */
 export type LibraryApplication = {
@@ -169,6 +173,7 @@ export type AdminDashboard = {
   activeMembers: number; inactiveMembers: number; pendingStudents: number; occupiedSeats: number;
   availableSeats: number; revenueThisMonth: number; expensesThisMonth: number; netThisMonth: number;
   subscription: { plan: string; amount: number; startsOn: string; endsOn: string; paymentStatus: 'paid'|'pending' } | null;
+  subscriptionStatus: 'active'|'pending'|'expired'|'inactive'; expiryDate: string | null;
 };
 export type LibraryMember = {
   id: string; name: string; mobile: string; seatNumber: number | null; seatShift: SeatShift; monthlyFee: number;
@@ -183,6 +188,7 @@ export type AssistantResponse = { question: string; answer: string; source: stri
 /** Adapter implemented by src/api/libraryApi.ts against server/index.mjs. */
 export interface LibraryApi {
   login(identifier: string, pin: string, remember?: boolean): Promise<AuthSession>;
+  restoreSession(): Promise<AuthSession | null>;
   getActiveLibraries(): Promise<ActiveLibraryOption[]>;
   registerStudent(input: RegisterStudent): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
@@ -203,6 +209,9 @@ export interface LibraryApi {
   updateProfile(input: Pick<StudentProfile, 'name' | 'mobile'>): Promise<StudentProfile>;
   changePin(currentPin: string, nextPin: string): Promise<void>;
   submitLibraryApplication(input: NewLibraryApplication): Promise<{ applicationId: string; status: 'pending' }>;
+  createLibrarySubscriptionOrder(input: CreateLibrarySubscriptionOrder): Promise<LibrarySubscriptionOrder>;
+  createAdminSubscriptionOrder(planId: 'basic'|'plus'): Promise<LibrarySubscriptionOrder>;
+  verifyLibrarySubscriptionPayment(input: { applicationId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<{ status: 'paid'; libraryId: string; expiryDate: string }>;
   getPendingLibraryApplications(): Promise<LibraryApplication[]>;
   getSuperAdminLibraries(): Promise<SuperAdminLibrary[]>;
   getSuperAdminLibraryStudents(libraryId: string): Promise<SuperAdminStudent[]>;
@@ -231,6 +240,7 @@ export interface LibraryApi {
   getAdminDashboard(): Promise<AdminDashboard>;
   getAdminStudents(options?: { status?: 'active'|'inactive'|'all'|'pending'; search?: string; sort?: 'name'|'seat'|'mobile'|'recent' }): Promise<LibraryMember[]>;
   addAdminStudent(input: NewAdminStudent): Promise<StudentMembershipPass>;
+  removeAdminStudent(studentId: string): Promise<void>;
   updateAdminStudentSeat(studentId: string, seatNumber: number, seatShift: SeatShift): Promise<void>;
   getAdminFees(month: string): Promise<AdminFee[]>;
   recordAdminFee(input: { studentId: string; amount: number; feeMonth: string; note?: string }): Promise<void>;
@@ -244,7 +254,7 @@ export interface LibraryApi {
   addAdminExpense(input: { title: string; category: string; amount: number; note?: string }): Promise<void>;
   createLibraryNotice(input: { title: string; message: string }): Promise<void>;
   sendFeeDueNotices(feeMonth: string): Promise<{ sent: number; feeMonth: string }>;
-  getWhatsAppStatus(): Promise<{ configured: boolean }>;
+  getWhatsAppStatus(): Promise<{ configured: boolean; receiptsConfigured?: boolean }>;
   sendWhatsAppFeeReminders(feeMonth: string): Promise<WhatsAppReminderResult>;
   askLibraryAssistant(question: string): Promise<AssistantResponse>;
   downloadLibraryReport(month: string): Promise<string>;

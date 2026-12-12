@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const buildPath = resolve(here, '../web-build');
 const port = Number(process.env.WEB_PORT || 8084);
+const host = process.env.HOST || '127.0.0.1';
 const app = express();
 app.disable('x-powered-by');
 app.use(compression());
@@ -28,4 +29,8 @@ app.get('/login', (_req, res) => res.sendFile(resolve(buildPath, 'index.html')))
 app.get('/signup', (_req, res) => res.sendFile(resolve(buildPath, 'index.html')));
 app.get('/reset-password', (_req, res) => res.sendFile(resolve(buildPath, 'index.html')));
 app.get('/{*splat}', (_req, res) => res.sendFile(resolve(buildPath, 'index.html')));
-app.listen(port, '0.0.0.0', () => console.log(`CM Library app: http://localhost:${port}`));
+const server = app.listen(port, host, () => console.log(`CM Library app: http://${host}:${port}`));
+server.on('error', (error) => {
+  console.error(`CM Library web preview could not listen on port ${port}: ${error.message}`);
+  process.exitCode = 1;
+});

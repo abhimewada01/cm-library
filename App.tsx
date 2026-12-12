@@ -20,6 +20,7 @@ import { getUnreadNoticeCount } from './src/utils/noticeReadState';
 import * as Notifications from 'expo-notifications';
 import { LegalScreen } from './src/screens/LegalScreens';
 import { CookieConsentBanner } from './src/components/CookieConsentBanner';
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import { liquidGlassCss } from './src/styles/liquidGlass';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
@@ -71,31 +72,45 @@ function AppNavigator() {
   const navTheme = { ...navBase, colors: { ...navBase.colors, background: colors.background, card: colors.surface, primary: colors.primary, text: colors.text, border: colors.border } };
   const webSignupRoute = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/signup';
   const webResetRoute = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '') === '/reset-password';
+  const [authReady, setAuthReady] = useState(webSignupRoute || webResetRoute);
+  const [initialRouteName, setInitialRouteName] = useState<keyof RootStackParamList>(webResetRoute ? 'ResetPassword' : webSignupRoute ? 'Register' : 'Login');
+  const [restoredName, setRestoredName] = useState('');
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashOpacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
+    if (webSignupRoute || webResetRoute) return;
+    let mounted = true;
+    void libraryApi.restoreSession().then(session => {
+      if (!mounted || !session) return;
+      setRestoredName(session.account.name);
+      setInitialRouteName(session.role === 'student' ? 'StudentTabs' : session.role === 'super_admin' ? 'SuperAdminApprovals' : 'LibraryAdminDashboard');
+    }).finally(() => { if (mounted) setAuthReady(true); });
+    return () => { mounted = false; };
+  }, [webResetRoute, webSignupRoute]);
+  useEffect(() => {
+    if (!authReady) return;
     const timer = setTimeout(() => {
       Animated.timing(splashOpacity, { toValue: 0, duration: 450, useNativeDriver: true }).start(({ finished }) => { if (finished) setSplashVisible(false); });
     }, 1400);
     return () => clearTimeout(timer);
-  }, [splashOpacity]);
+  }, [authReady, splashOpacity]);
   return <PaperProvider theme={paperTheme}>
     <NavigationContainer theme={navTheme}>
       <StatusBar barStyle="dark-content" />
-      <Stack.Navigator initialRouteName={webResetRoute ? 'ResetPassword' : webSignupRoute ? 'Register' : 'Login'} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'slide_from_right' }}>
+      {authReady ? <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, animation: 'slide_from_right' }}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Register" component={RegisterScreen} />
         <Stack.Screen name="ForgotPin" component={ForgotPinScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="Legal" component={LegalScreen} options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="LibraryApplication" component={LibraryApplicationScreen} />
-        <Stack.Screen name="SuperAdminApprovals" component={SuperAdminApprovalsScreen} />
-        <Stack.Screen name="LibraryAdminDashboard" component={LibraryAdminDashboard} />
+        <Stack.Screen name="SuperAdminApprovals" component={SuperAdminApprovalsScreen} initialParams={{ name: restoredName }} />
+        <Stack.Screen name="LibraryAdminDashboard" component={LibraryAdminDashboard} initialParams={{ name: restoredName }} />
         <Stack.Screen name="LibraryAssistant" component={LibraryAssistantScreen} />
         <Stack.Screen name="StudentTabs" component={StudentTabs} />
-      </Stack.Navigator>
+      </Stack.Navigator> : null}
     </NavigationContainer>
-    {splashVisible ? <Animated.View pointerEvents="none" style={[styles.splash, { backgroundColor: colors.background, opacity: splashOpacity }]}>
+    {!authReady || splashVisible ? <Animated.View pointerEvents="none" style={[styles.splash, { backgroundColor: colors.background, opacity: splashOpacity }]}>
       <View style={styles.splashCard}>
         <Image source={require('./assets/cm-library-icon.png')} style={styles.splashLogo} resizeMode="contain" />
         <Text style={[styles.splashTitle, { color: colors.primary }]}>CM Library</Text>
@@ -122,5 +137,5 @@ export default function App() {
     document.head.appendChild(style);
     return () => style.remove();
   }, []);
-  return <SafeAreaProvider><AppPreferencesProvider><View style={{flex:1}}><AppNavigator /><CookieConsentBanner /></View></AppPreferencesProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><AppPreferencesProvider><AppErrorBoundary><View style={{flex:1}}><AppNavigator /><CookieConsentBanner /></View></AppErrorBoundary></AppPreferencesProvider></SafeAreaProvider>;
 }

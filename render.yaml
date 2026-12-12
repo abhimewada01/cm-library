@@ -12,8 +12,26 @@ services:
         value: 22.13.0
       - key: PYTHON
         value: python3
+      # Test deployment uses SQLite on the service's ephemeral filesystem.
+      # Data can be reset when Render restarts or redeploys this free service.
+      - key: DB_PATH
+        value: server/data/library.sqlite
       - key: EXPO_PUBLIC_API_BASE_URL
         value: https://cm-library.onrender.com/v1
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Password recovery is handled by Supabase Auth. Add these secret values
+      # to the existing Render service's Environment page.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_PASSWORD_RESET_REDIRECT_URL
+        value: https://cm-library.onrender.com/reset-password
       - key: JWT_SECRET
         generateValue: true
       - key: SUPERADMIN_USERNAME

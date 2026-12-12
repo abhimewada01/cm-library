@@ -15,24 +15,47 @@ export type RequestOptions = {
   signal?: AbortSignal;
 };
 
+// Several screens load data in parallel. When the short lived access token has
+// expired, those requests must share one refresh because refresh tokens rotate
+// on every successful refresh.
+let refreshInFlight: Promise<string | null> | null = null;
+
+function refreshAccessToken(baseUrl: string, signal?: AbortSignal) {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const refreshToken = await getRefreshToken();
+      if (!refreshToken) return null;
+      const response = await fetch(`${baseUrl}/auth/refresh`, {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+        signal,
+      });
+      if (!response.ok) {
+        if (response.status === 401) await clearTokens();
+        return null;
+      }
+      const tokens = await response.json() as { accessToken: string; refreshToken: string };
+      await saveTokens(tokens.accessToken, tokens.refreshToken);
+      return tokens.accessToken;
+    })().finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
+}
+
 /** Route-agnostic JSON transport. Endpoint paths and request/response shapes
  * belong in the API adapter once the backend's real contract is known. */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const isLocalWebPreview = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.port === '8084';
-  const browserApiBaseUrl = Platform.OS === 'web' && typeof window !== 'undefined'
-    ? isLocalWebPreview
+  const explicitBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
+  const browserApiBaseUrl = isWeb
+    ? /^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(window.location.hostname)
       ? `${window.location.protocol}//${window.location.hostname}:4000/v1`
       : `${window.location.origin}/v1`
     : undefined;
-  const explicitBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
-  const configuredIsLocal = Boolean(explicitBaseUrl && /^http:\/\/(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(explicitBaseUrl));
-  const browserIsPublicHost = Platform.OS === 'web' && typeof window !== 'undefined'
-    && !/^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(window.location.hostname);
-  const configuredBaseUrl = browserApiBaseUrl && (isLocalWebPreview || (configuredIsLocal && browserIsPublicHost))
-    ? browserApiBaseUrl
-    : explicitBaseUrl
-    || browserApiBaseUrl
-    || 'http://192.168.1.12:4000/v1';
+  // Browsers must use their own host (localhost, LAN IP, or deployed origin).
+  // The .env API host is for native builds and can be stale on a developer's LAN.
+  const configuredBaseUrl = browserApiBaseUrl || explicitBaseUrl || 'http://192.168.1.12:4000/v1';
   const baseUrl = configuredBaseUrl?.trim().replace(/\/$/, '');
   if (!baseUrl) throw new ApiError('CM Library API is not configured.');
 
@@ -62,15 +85,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   try {
     response = await send(headers.Authorization?.replace(/^Bearer /, ''));
     if (response.status === 401 && options.authenticated !== false && path !== 'auth/refresh') {
-      const refreshToken = await getRefreshToken();
-      if (refreshToken) {
-        const refreshed = await fetch(`${baseUrl}/auth/refresh`, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }), signal: options.signal });
-        if (refreshed.ok) {
-          const tokens = await refreshed.json() as { accessToken: string; refreshToken: string };
-          await saveTokens(tokens.accessToken, tokens.refreshToken);
-          response = await send(tokens.accessToken);
-        } else await clearTokens();
-      }
+      const accessToken = await refreshAccessToken(baseUrl, options.signal);
+      if (accessToken) response = await send(accessToken);
     }
   } catch {
     throw new ApiError('Could not reach the CM Library API. Check your connection.');

@@ -119,16 +119,27 @@ are never reseeded or reset.
 
 ## Library onboarding
 
-1. A library admin submits their name, mobile, login password, library name,
-   place and seat capacity.
-2. The Super Admin reviews the application and records its plan, amount, term
-   and payment status. Approval activates the library and admin login; rejection
-   keeps the application inactive. Subscription history is stored and shown to
-   Super Admin.
-3. A student registers against an approved library and stays pending until its
+1. On the website, a library admin enters their login and library details and
+   chooses Basic (₹500/month) or Plus (₹1,000/month).
+2. Razorpay creates and verifies the payment on the server. A captured payment
+   activates the admin login and saves `subscription_status`, `expiry_date`, and
+   `library_id` with the shared library records. Failed or incomplete payments
+   leave the application pending.
+3. Configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and
+   `RAZORPAY_WEBHOOK_SECRET` as server secrets. In the Razorpay dashboard, set
+   the webhook URL to `https://<your-domain>/v1/payments/razorpay/webhook` and
+   enable the `payment.captured` event. Never expose the key secret in a client
+   build, and enable payment auto-capture so confirmed checkout payments reach
+   the captured state used to grant subscription access.
+4. Library admins sign in to the Android app with the same account. The app
+   reads subscription status and expiry from the shared API/database and has no
+   purchase flow. Expired subscriptions can still sign in to view their status;
+   library management endpoints are paused. Renewals are available from the
+   website admin dashboard.
+5. A student registers against an approved library and stays pending until its
    admin approves the request, sets a seat, booking period and fee. The server then activates
    the student and issues a membership QR.
-4. The library admin shows an attendance QR that refreshes every five minutes.
+6. The library admin shows an attendance QR that refreshes every five minutes.
    Students scan it to check in or out. PIN reset requests are sent to the
    library admin queue.
 
