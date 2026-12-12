@@ -161,6 +161,7 @@ app.use(helmet({contentSecurityPolicy:{directives:{
 }}}));
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(',').map((x) => x.trim()) || true }));
 app.use(compression());
+app.get('/v1/payments/razorpay/webhook',(_req,res)=>res.json({ok:true,configured:Boolean(process.env.RAZORPAY_WEBHOOK_SECRET?.trim()),message:'Razorpay webhook endpoint is live. Razorpay sends signed POST events to this URL.'}));
 app.post('/v1/payments/razorpay/webhook',express.raw({type:'application/json'}),(req,res)=>{
   const webhookSecret=process.env.RAZORPAY_WEBHOOK_SECRET?.trim();
   if(!webhookSecret)return res.status(503).json({message:'Razorpay webhook is not configured.'});
