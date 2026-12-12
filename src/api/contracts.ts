@@ -116,7 +116,7 @@ export type NewLibraryApplication = {
   seatCount: number;
   privacyAccepted: true;
 };
-export type CreateLibrarySubscriptionOrder = NewLibraryApplication & { planId: 'basic'|'plus' };
+export type CreateLibrarySubscriptionOrder = NewLibraryApplication & { planId: 'basic' };
 export type LibrarySubscriptionOrder = { applicationId: string; orderId: string; amount: number; currency: 'INR'; keyId: string; plan: string; termMonths: number };
 
 /** Safe fields shown to Super Admin during approval; never includes password. */
@@ -210,7 +210,7 @@ export interface LibraryApi {
   changePin(currentPin: string, nextPin: string): Promise<void>;
   submitLibraryApplication(input: NewLibraryApplication): Promise<{ applicationId: string; status: 'pending' }>;
   createLibrarySubscriptionOrder(input: CreateLibrarySubscriptionOrder): Promise<LibrarySubscriptionOrder>;
-  createAdminSubscriptionOrder(planId: 'basic'|'plus'): Promise<LibrarySubscriptionOrder>;
+  createAdminSubscriptionOrder(planId: 'basic'): Promise<LibrarySubscriptionOrder>;
   verifyLibrarySubscriptionPayment(input: { applicationId: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }): Promise<{ status: 'paid'; libraryId: string; expiryDate: string }>;
   getPendingLibraryApplications(): Promise<LibraryApplication[]>;
   getSuperAdminLibraries(): Promise<SuperAdminLibrary[]>;

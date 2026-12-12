@@ -196,7 +196,6 @@ const id = () => randomUUID();
 const person = (u) => ({ id: u.id, name: u.name, username: u.username, mobile: u.mobile, email: u.email || undefined });
 const LIBRARY_PLANS = {
   basic: { name: 'Basic', amount: 1, termMonths: 1 },
-  plus: { name: 'Plus', amount: 1000, termMonths: 1 },
 };
 function razorpayCredentials() {
   const keyId = process.env.RAZORPAY_KEY_ID?.trim();
@@ -419,7 +418,7 @@ app.post('/v1/library-applications/checkout-order',rateLimit({
   legacyHeaders:false,
   handler:(_req,res)=>sendError(res,429,'Too many checkout attempts from this network. Please wait for the rate limit to reset before trying again.','CHECKOUT_RATE_LIMIT'),
 }),wrap(async (req,res) => {
-  const d=schema(z.object({adminName:z.string().trim().min(2),adminMobile:z.string().trim().min(8),adminUsername:z.string().trim().min(3),adminPassword:z.string().min(8),libraryName:z.string().trim().min(2),place:z.string().trim().min(2),seatCount:z.number().int().positive().max(100000),privacyAccepted:z.literal(true),planId:z.enum(['basic','plus'])}),req,res);if(!d)return;
+  const d=schema(z.object({adminName:z.string().trim().min(2),adminMobile:z.string().trim().min(8),adminUsername:z.string().trim().min(3),adminPassword:z.string().min(8),libraryName:z.string().trim().min(2),place:z.string().trim().min(2),seatCount:z.number().int().positive().max(100000),privacyAccepted:z.literal(true),planId:z.enum(['basic'])}),req,res);if(!d)return;
   const gateway=razorpayCredentials();if(!gateway)return sendError(res,503,'Online subscriptions are not configured yet. Please contact CM Library support.','RAZORPAY_NOT_CONFIGURED');
   const plan=LIBRARY_PLANS[d.planId];
   let existing=db.prepare(`SELECT u.id AS adminId,u.password_hash AS passwordHash,u.role,l.id AS libraryId,l.status AS libraryStatus
@@ -602,7 +601,7 @@ app.post('/v1/attendance/checkout',tokenUser,roles('student'),(req,res)=>{const 
 
 const adminLibrary=(userId)=>db.prepare('SELECT * FROM libraries WHERE admin_id=?').get(userId);
 app.post('/v1/admin/subscriptions/checkout-order',tokenUser,roles('library_admin'),wrap(async(req,res)=>{
-  const d=schema(z.object({planId:z.enum(['basic','plus'])}),req,res);if(!d)return;
+  const d=schema(z.object({planId:z.enum(['basic'])}),req,res);if(!d)return;
   const library=adminLibrary(req.user.id);if(!library)return sendError(res,404,'Library not found.','NOT_FOUND');
   const gateway=razorpayCredentials();if(!gateway)return sendError(res,503,'Online subscriptions are not configured yet.','RAZORPAY_NOT_CONFIGURED');
   const plan=LIBRARY_PLANS[d.planId],today=indiaDate();

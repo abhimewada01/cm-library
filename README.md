@@ -120,7 +120,7 @@ are never reseeded or reset.
 ## Library onboarding
 
 1. On the website, a library admin enters their login and library details and
-   chooses Basic (₹500/month) or Plus (₹1,000/month).
+   chooses the Basic plan (₹1/month).
 2. Razorpay creates and verifies the payment on the server. A captured payment
    activates the admin login and saves `subscription_status`, `expiry_date`, and
    `library_id` with the shared library records. Failed or incomplete payments

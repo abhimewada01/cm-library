@@ -367,12 +367,12 @@ export function LibraryApplicationScreen({ navigation }: LibraryApplicationProps
   const [libraryName, setLibraryName] = useState('');
   const [place, setPlace] = useState('');
   const [seatCount, setSeatCount] = useState('');
-  const [planId, setPlanId] = useState<'basic'|'plus'>('basic');
+  const [planId, setPlanId] = useState<'basic'>('basic');
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState('');
-  const plans = [{id:'basic' as const,name:'Basic',amount:1},{id:'plus' as const,name:'Plus',amount:1000}];
+  const plans = [{id:'basic' as const,name:'Basic',amount:1}];
 
   const submit = async () => {
     if (!adminName.trim() || !adminMobile.trim() || !adminUsername.trim() || adminPassword.length < 8 ||

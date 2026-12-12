@@ -46,7 +46,7 @@ class HttpLibraryApi implements LibraryApi {
   async changePin(currentPin: string, nextPin: string) { await apiRequest('students/me/pin', { method: 'POST', body: { currentPin, nextPin } }); }
   submitLibraryApplication(input: NewLibraryApplication) { return apiRequest<{ applicationId: string; status: 'pending' }>('library-applications', { method: 'POST', authenticated: false, body: input }); }
   createLibrarySubscriptionOrder(input: CreateLibrarySubscriptionOrder) { return apiRequest<LibrarySubscriptionOrder>('library-applications/checkout-order', { method:'POST', authenticated:false, body:input }); }
-  createAdminSubscriptionOrder(planId:'basic'|'plus') { return apiRequest<LibrarySubscriptionOrder>('admin/subscriptions/checkout-order',{method:'POST',body:{planId}}); }
+  createAdminSubscriptionOrder(planId:'basic') { return apiRequest<LibrarySubscriptionOrder>('admin/subscriptions/checkout-order',{method:'POST',body:{planId}}); }
   verifyLibrarySubscriptionPayment(input: { applicationId:string; razorpay_order_id:string; razorpay_payment_id:string; razorpay_signature:string }) { return apiRequest<{ status:'paid'; libraryId:string; expiryDate:string }>('library-subscriptions/verify',{method:'POST',authenticated:false,body:input}); }
   getPendingLibraryApplications() { return apiRequest<LibraryApplication[]>('super-admin/library-applications'); }
   getSuperAdminLibraries() { return apiRequest<SuperAdminLibrary[]>('super-admin/libraries'); }
