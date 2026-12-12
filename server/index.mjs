@@ -468,10 +468,24 @@ app.post('/v1/library-subscriptions/verify', wrap(async(req,res)=>{
     if(order.payment_id!==d.razorpay_payment_id)return sendError(res,409,'This order was already confirmed with a different payment. Contact support if you were charged more than once.','PAYMENT_ALREADY_PROCESSED');
     return res.json({status:'paid',libraryId:order.library_id,expiryDate:db.prepare('SELECT expiry_date AS expiryDate FROM libraries WHERE id=?').get(order.library_id).expiryDate});
   }
+  const razorpay=createRazorpayClient(gateway);
   let payment;
-  try { payment=await createRazorpayClient(gateway).payments.fetch(d.razorpay_payment_id); }
+  try { payment=await razorpay.payments.fetch(d.razorpay_payment_id); }
   catch(error) { console.error('Razorpay payment lookup failed:',Number(error?.statusCode)||500,error?.error?.code||'gateway_error');return sendError(res,Number(error?.statusCode)===401?401:500,'Could not confirm payment with Razorpay. Please try again.','PAYMENT_LOOKUP_FAILED'); }
-  if(payment?.order_id!==order.id||payment?.amount!==Math.round(order.amount*100)||payment?.currency!=='INR'||payment?.status!=='captured')return sendError(res,409,'Payment is not captured yet. Refresh this page in a moment or contact support.','PAYMENT_NOT_CAPTURED');
+  const expectedAmount=Math.round(order.amount*100);
+  if(payment?.order_id!==order.id||payment?.amount!==expectedAmount||payment?.currency!=='INR')return sendError(res,409,'Payment did not match the subscription order.','PAYMENT_MISMATCH');
+  if(payment.status==='authorized'){
+    try { payment=await razorpay.payments.capture(d.razorpay_payment_id,expectedAmount,'INR'); }
+    catch(error) {
+      // A capture request can time out after Razorpay has completed it. Re-fetch
+      // before reporting failure so a successful capture can still be applied.
+      try { payment=await razorpay.payments.fetch(d.razorpay_payment_id); }
+      catch(fetchError) { console.error('Razorpay payment capture could not be confirmed:',Number(error?.statusCode)||500,error?.error?.code||'gateway_error');return sendError(res,503,'Payment is authorized but capture is still being confirmed. Please wait briefly and try verification again.','PAYMENT_CAPTURE_PENDING'); }
+      if(payment?.order_id!==order.id||payment?.amount!==expectedAmount||payment?.currency!=='INR')return sendError(res,409,'Payment did not match the subscription order.','PAYMENT_MISMATCH');
+      if(payment.status!=='captured') { console.error('Razorpay payment capture failed:',Number(error?.statusCode)||500,error?.error?.code||'gateway_error');return sendError(res,409,'Razorpay authorized the payment but did not capture it. Please contact support before paying again.','PAYMENT_CAPTURE_FAILED'); }
+    }
+  }
+  if(payment?.status!=='captured')return sendError(res,409,'Payment is not captured yet. Refresh this page in a moment or contact support.','PAYMENT_NOT_CAPTURED');
   if(!activateLibrarySubscription(order.id,d.razorpay_payment_id,payment.amount,payment.currency))return sendError(res,409,'Payment did not match the subscription order.','PAYMENT_MISMATCH');
   res.json({status:'paid',libraryId:order.library_id,expiryDate:db.prepare('SELECT expiry_date AS expiryDate FROM libraries WHERE id=?').get(order.library_id).expiryDate});
 }));

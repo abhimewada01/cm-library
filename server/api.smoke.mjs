@@ -15,6 +15,7 @@ const gatewayPayments = new Map();
 let gatewayOrderNumber = 0;
 let gatewayOrderFailureStatus = 0;
 let gatewayPaymentFailureStatus = 0;
+let gatewayCaptureFailureStatus = 0;
 gatewayServer.on('request', async (req, res) => {
   const chunks=[];for await (const chunk of req)chunks.push(chunk);
   const body=Buffer.concat(chunks).toString('utf8');
@@ -29,6 +30,15 @@ gatewayServer.on('request', async (req, res) => {
   }
   const paymentMatch=req.method==='GET'&&req.url?.match(/^\/v1\/payments\/([^/?]+)/);
   if(paymentMatch){if(gatewayPaymentFailureStatus){const status=gatewayPaymentFailureStatus;gatewayPaymentFailureStatus=0;res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'GATEWAY_ERROR',description:'Mock payment lookup failure'}}));return;}const payment=gatewayPayments.get(decodeURIComponent(paymentMatch[1]));if(!payment){res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'NOT_FOUND_ERROR',description:'Mock payment missing'}}));return;}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(payment));return;}
+  const captureMatch=req.method==='POST'&&req.url?.match(/^\/v1\/payments\/([^/?]+)\/capture$/);
+  if(captureMatch){if(gatewayCaptureFailureStatus){const status=gatewayCaptureFailureStatus;gatewayCaptureFailureStatus=0;res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:status===401?'BAD_REQUEST_ERROR':'GATEWAY_ERROR',description:'Mock capture failure'}}));return;}
+    let captureInput={};try{captureInput=JSON.parse(body||'{}');}catch{}
+    const id=decodeURIComponent(captureMatch[1]);
+    const payment=gatewayPayments.get(id);
+    if(!payment){res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'NOT_FOUND_ERROR',description:'Mock payment missing'}}));return;}
+    const updated={...payment,status:'captured',amount:captureInput.amount??payment.amount,currency:captureInput.currency||payment.currency};
+    gatewayPayments.set(id,updated);
+    res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(updated));return;}
   res.writeHead(404,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{code:'NOT_FOUND_ERROR',description:'Mock route missing'}}));
 });
 await new Promise((resolveListen,reject)=>{gatewayServer.once('error',reject);gatewayServer.listen(0,'127.0.0.1',resolveListen);});
@@ -212,8 +222,10 @@ try {
   const paidDetails={applicationId:firstPaidOrder.applicationId,razorpay_order_id:firstPaidOrder.orderId,razorpay_payment_id:'pay_smoke_captured',razorpay_signature:paymentSignature(firstPaidOrder.orderId,'pay_smoke_captured')};
   const unpaidCount=sqliteGet("SELECT COUNT(*) AS n FROM subscriptions WHERE library_id=?",[firstPaidOrder.applicationId]).n;
   gatewayPayments.set(paidDetails.razorpay_payment_id,{id:paidDetails.razorpay_payment_id,order_id:firstPaidOrder.orderId,amount:100,currency:'INR',status:'authorized'});
-  assert.equal((await request('library-subscriptions/verify',{method:'POST',body:paidDetails})).response.status,409,'authorized but uncaptured payment cannot activate subscription');
+  gatewayCaptureFailureStatus=500;
+  assert.equal((await request('library-subscriptions/verify',{method:'POST',body:paidDetails})).response.status,409,'authorized payment cannot activate subscription when capture fails');
   assert.equal(sqliteGet("SELECT COUNT(*) AS n FROM subscriptions WHERE library_id=?",[firstPaidOrder.applicationId]).n,unpaidCount,'uncaptured payment leaves subscription unchanged');
+  gatewayCaptureFailureStatus=0;
   gatewayPayments.set(paidDetails.razorpay_payment_id,{...gatewayPayments.get(paidDetails.razorpay_payment_id),status:'failed'});
   assert.equal((await request('library-subscriptions/verify',{method:'POST',body:paidDetails})).response.status,409,'failed payment cannot activate subscription');
   gatewayPayments.set(paidDetails.razorpay_payment_id,{...gatewayPayments.get(paidDetails.razorpay_payment_id),status:'captured',amount:99});
@@ -229,6 +241,13 @@ try {
   assert.equal((await request('library-subscriptions/verify',{method:'POST',body:paidDetails})).response.status,200,'same payment verification is idempotent');
   assert.equal((await request('library-subscriptions/verify',{method:'POST',body:{...paidDetails,razorpay_payment_id:'pay_other',razorpay_signature:paymentSignature(firstPaidOrder.orderId,'pay_other')}})).response.status,409,'different payment cannot reuse an already-paid order');
   assert.equal(sqliteGet('SELECT COUNT(*) AS n FROM subscriptions WHERE razorpay_order_id=?',[firstPaidOrder.orderId]).n,1,'one subscription is activated per order');
+  const autoCaptureOrder=(await createCheckoutOrder('autocap')).data;
+  const autoCaptureDetails={applicationId:autoCaptureOrder.applicationId,razorpay_order_id:autoCaptureOrder.orderId,razorpay_payment_id:'pay_smoke_authorized_capture',razorpay_signature:paymentSignature(autoCaptureOrder.orderId,'pay_smoke_authorized_capture')};
+  gatewayPayments.set(autoCaptureDetails.razorpay_payment_id,{id:autoCaptureDetails.razorpay_payment_id,order_id:autoCaptureOrder.orderId,amount:100,currency:'INR',status:'authorized'});
+  const autoCaptureVerify=(await request('library-subscriptions/verify',{method:'POST',body:autoCaptureDetails}));
+  assert.equal(autoCaptureVerify.response.status,200,'authorized payment is captured automatically and activates subscription');
+  assert.equal(autoCaptureVerify.data.status,'paid');
+  assert.equal(sqliteGet('SELECT COUNT(*) AS n FROM subscriptions WHERE razorpay_order_id=?',[autoCaptureOrder.orderId]).n,1,'auto-captured subscription activated');
   assert.equal((await request('library-subscriptions/verify',{method:'POST',body:{...paidDetails,razorpay_order_id:'order_unknown_123'}})).response.status,404,'unknown order rejected');
 
   const webhookOrder=(await createCheckoutOrder('webhook')).data;
