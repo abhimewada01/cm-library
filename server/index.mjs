@@ -249,6 +249,7 @@ function addDaysIso(dateIso, days) {
 function activateLibrarySubscription(orderId,paymentId,amount,currency) {
   const order=db.prepare('SELECT * FROM library_subscription_orders WHERE id=?').get(orderId);
   if(!order||Number(amount)!==Math.round(order.amount*100)||currency!=='INR')return false;
+  let newlyPaid=false;
   const tx=db.transaction(()=>{
     const latest=db.prepare('SELECT status,payment_id FROM library_subscription_orders WHERE id=?').get(orderId);
     if(latest?.status==='paid')return latest.payment_id===paymentId;
@@ -260,13 +261,21 @@ function activateLibrarySubscription(orderId,paymentId,amount,currency) {
     db.prepare("UPDATE libraries SET status='approved',subscription_status='active',expiry_date=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?").run(endsOn,order.library_id);
     db.prepare('UPDATE users SET active=1 WHERE id=?').run(adminId);
     db.prepare("UPDATE library_subscription_orders SET status='paid',payment_id=?,paid_at=CURRENT_TIMESTAMP WHERE id=?").run(paymentId,orderId);
+    newlyPaid=true;
     return true;
   });
-  try { return tx(); }
+  let activated;
+  try { activated=tx(); }
   catch(error) {
     if(String(error?.message||'').includes('UNIQUE constraint failed: subscriptions.razorpay_order_id')||String(error?.message||'').includes('UNIQUE constraint failed: subscriptions.razorpay_payment_id'))return false;
     throw error;
   }
+  if(activated&&newlyPaid){
+    const library=db.prepare('SELECT name,place,expiry_date AS expiryDate FROM libraries WHERE id=?').get(order.library_id);
+    const amountLabel=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(order.amount);
+    for(const admin of db.prepare("SELECT id FROM users WHERE role='super_admin' AND active=1").all())createAlert({recipientId:admin.id,libraryId:order.library_id,kind:'library_subscription_paid',title:'New library subscription paid',body:`${library?.name||'A library'}${library?.place?` (${library.place})`:''} paid ${amountLabel} for the ${LIBRARY_PLANS[order.plan_id].name} plan. Subscription is active through ${library?.expiryDate||''}.`,eventKey:`library-subscription-paid:${orderId}:${admin.id}`,data:{libraryId:order.library_id,orderId,paymentId,planId:order.plan_id,amount:order.amount}});
+  }
+  return activated;
 }
 
 async function deliverPush(alert) {
