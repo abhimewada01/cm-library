@@ -1,8 +1,6 @@
--- STAGING ONLY. Do not place this file under supabase/migrations: the existing
--- public migrations are a separate Supabase Auth/RLS model and may be deployed
--- independently. Apply only to the approved staging project's DATABASE_URL.
--- This migration creates a private schema for the existing Express API and
--- leaves public.* and public.app_* untouched.
+-- Creates an isolated PostgreSQL schema for the Express API data model.
+-- Review the target and take a database backup before applying. This migration
+-- aborts if library_app already contains objects and leaves public.* untouched.
 
 BEGIN;
 

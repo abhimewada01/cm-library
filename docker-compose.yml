@@ -1,0 +1,39 @@
+services:
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "4000"
+      API_HOST: 0.0.0.0
+      DB_PATH: /app/server/data/library.sqlite
+      MONGODB_URI: ""
+    ports:
+      - "${APP_PORT:-4000}:4000"
+    volumes:
+      - app_data:/app/server/data
+  postgres:
+    image: postgres:17.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kitabsetu}
+      POSTGRES_USER: ${POSTGRES_USER:-kitabsetu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init/00-extensions-schema.sql:/docker-entrypoint-initdb.d/00-extensions-schema.sql:ro
+      - ./supabase/migrations/20261212000100_library_app_postgres.sql:/docker-entrypoint-initdb.d/10-library-app.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  app_data:
+  postgres_data:
