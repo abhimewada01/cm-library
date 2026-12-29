@@ -10,5 +10,6 @@ server/data
 .env.*
 !.env.docker.example
 *.log
+build
 play-store
 upload-*.png

@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-forest-950: #092918;
+  --color-forest-900: #103c25;
+  --color-forest-800: #155a31;
+  --color-forest-600: #21883b;
+  --color-leaf-500: #35b94b;
+  --color-paper: #f7faf7;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+:root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f7faf7; color: #17251c; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button, a { -webkit-tap-highlight-color: transparent; }
