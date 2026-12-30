@@ -13,13 +13,13 @@ export const users = libraryApp.table('users', {
   username: text('username').unique(),
   mobile: text('mobile').unique(),
   passwordHash: text('password_hash').notNull(),
+  passwordResetRequired: boolean('password_reset_required').notNull().default(false),
+  sessionVersion: integer('session_version').notNull().default(0),
   active: boolean('active').notNull().default(false),
   createdAt: instant('created_at').notNull().defaultNow(),
   email: text('email'),
-  googleSubject: text('google_subject'),
 }, (t) => [
   uniqueIndex('users_email_lower_unique').on(sql`lower(${t.email})`).where(sql`${t.email} is not null`),
-  uniqueIndex('users_google_subject_unique').on(t.googleSubject).where(sql`${t.googleSubject} is not null`),
 ]);
 
 export const libraries = libraryApp.table('libraries', {
@@ -35,7 +35,16 @@ export const libraries = libraryApp.table('libraries', {
   paymentQrData: text('payment_qr_data'),
   subscriptionStatus: text('subscription_status').notNull().default('pending'),
   expiryDate: date('expiry_date', { mode: 'string' }),
+  floorCount: integer('floor_count').notNull().default(1),
 }, (t) => [uniqueIndex('libraries_public_code_unique').on(t.publicCode).where(sql`${t.publicCode} is not null`), index('libraries_admin_id_idx').on(t.adminId)]);
+
+export const libraryFloors = libraryApp.table('library_floors', {
+  id: text('id').primaryKey(),
+  libraryId: text('library_id').notNull().references(() => libraries.id),
+  floorNumber: integer('floor_number').notNull(),
+  floorName: text('floor_name').notNull(),
+  seatCount: integer('seat_count').notNull(),
+}, (t) => [uniqueIndex('library_floors_number_unique').on(t.libraryId, t.floorNumber)]);
 
 export const subscriptions = libraryApp.table('subscriptions', {
   id: text('id').primaryKey(),
@@ -61,6 +70,8 @@ export const librarySubscriptionOrders = libraryApp.table('library_subscription_
 export const students = libraryApp.table('students', {
   id: text('id').primaryKey(), userId: text('user_id').notNull().references(() => users.id),
   libraryId: text('library_id').notNull().references(() => libraries.id), seatNumber: integer('seat_number'),
+  floorNumber: integer('floor_number').notNull().default(1), aadhaarEncrypted: text('aadhaar_encrypted'), aadhaarLast4: text('aadhaar_last4'),
+  parentMobile: text('parent_mobile'), emergencyMobile: text('emergency_mobile'), whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(false),
   seatShift: text('seat_shift').notNull().default('full_day'), fee: numeric('fee', { precision: 12, scale: 2 }).notNull().default('0'),
   status: text('status').notNull().default('pending'), requestedAt: instant('requested_at').notNull().defaultNow(), membershipCode: text('membership_code').unique(),
 }, (t) => [index('students_library_seat_status_idx').on(t.libraryId, t.seatNumber, t.status), index('students_user_id_idx').on(t.userId)]);

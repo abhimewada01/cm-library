@@ -28,7 +28,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres-init/00-extensions-schema.sql:/docker-entrypoint-initdb.d/00-extensions-schema.sql:ro
       - ./supabase/migrations/20261212000100_library_app_postgres.sql:/docker-entrypoint-initdb.d/10-library-app.sql:ro
-      - ./supabase/migrations/20261212000200_google_oauth_subject.sql:/docker-entrypoint-initdb.d/11-google-oauth.sql:ro
+      - ./supabase/migrations/20261212000300_student_floors_and_contact_fields.sql:/docker-entrypoint-initdb.d/11-student-floors.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

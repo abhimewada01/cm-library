@@ -12,6 +12,8 @@ services:
         sync: false
       - key: SESSION_JWT_SECRET
         generateValue: true
+      - key: AADHAAR_ENCRYPTION_KEY_BASE64
+        sync: false
       - key: NODE_ENV
         value: production
       - key: RAZORPAY_KEY_ID
@@ -20,12 +22,6 @@ services:
         sync: false
       - key: PAYMENT_BASIC_AMOUNT_INR
         value: "1"
-      - key: GOOGLE_CLIENT_ID
-        sync: false
-      - key: GOOGLE_CLIENT_SECRET
-        sync: false
-      - key: GOOGLE_REDIRECT_URI
-        value: https://kitabsetu-web.onrender.com/login/google/callback
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -40,3 +36,13 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE_NAME
+        sync: false
+      - key: WHATSAPP_TEMPLATE_LANGUAGE
+        value: en
+      - key: WHATSAPP_GRAPH_API_VERSION
+        value: v27.0
